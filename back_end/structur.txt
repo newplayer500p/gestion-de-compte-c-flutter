@@ -1,0 +1,32 @@
+mon_app_compte_backend/
+├─ CMakeLists.txt
+├─ src/
+│  ├─ main.cpp                      # démarre le serveur, enregistre routes
+│  ├─ app/
+│  │  ├─ server.cpp                 # wrapper serveur + config (port, cors)
+│  │  ├─ routes.cpp                 # déclaration des routes / handlers
+│  │  └─ middleware.cpp             # vérif JWT, logging
+│  ├─ controllers/
+│  │  ├─ auth_controller.cpp        # login/register, renvoi JWT
+│  │  ├─ accounts_controller.cpp    # endpoints comptes (list, details)
+│  │  └─ transactions_controller.cpp# dépôt, retrait, transfert
+│  ├─ services/
+│  │  ├─ auth_service.cpp           # logique auth (hash + JWT)
+│  │  ├─ account_service.cpp        # logique métier (solde, vérifs)
+│  │  └─ transaction_service.cpp    # enregistrement transactions
+│  ├─ repos/
+│  │  ├─ db.cpp                     # wrapper sqlite (open, close, queries)
+│  │  └─ account_repo.cpp           # CRUD comptes
+│  ├─ models/
+│  │  ├─ user.hpp / user.cpp
+│  │  ├─ account.hpp / account.cpp
+│  │  └─ transaction.hpp / transaction.cpp
+│  └─ utils/
+│     ├─ json_utils.hpp             # conversions model <-> json
+│     ├─ config.hpp                 # reads env / config (port, secret)
+│     └─ password.hpp               # hash + verify (bcrypt/pbkdf2 wrapper)
+├─ include/                         # headers si nécessaire
+├─ scripts/
+│  └─ init_db.sql                   # création tables SQLite (users, accounts, tx)
+├─ third_party/                      # libs header-only ou vendored (optionnel)
+└─ README.md
