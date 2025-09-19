@@ -9,7 +9,12 @@ AccountService::AccountService(DB &db) : db_(db) { }
 Account AccountService::getAccount(mysqlx::Session &sess, const std::string &account_number) {
     std::cout << "[AccountService::getAccount(session)] account=" << account_number << std::endl;
     try {
-        auto result = sess.sql("SELECT id, user_id, account_number, balance FROM accounts WHERE account_number = ?")
+        // sélectionner depuis accounts + users (LEFT JOIN pour éviter fail si user absent — normalement impossible)
+        auto result = sess.sql(
+            "SELECT a.id, a.user_id, a.account_number, a.balance, u.email, u.numero_cin "
+            "FROM accounts a "
+            "LEFT JOIN users u ON a.user_id = u.id "
+            "WHERE a.account_number = ?")
             .bind(account_number)
             .execute();
 
@@ -21,12 +26,26 @@ Account AccountService::getAccount(mysqlx::Session &sess, const std::string &acc
         account.user_id = row[1].get<long long>();
         account.account_number = row[2].get<std::string>();
         account.balance = row[3].get<double>();
+
+        // email (index 4) et numero_cin (index 5) — vérifier NULL
+        try {
+            if (!row[4].isNull()) account.email = row[4].get<std::string>();
+        } catch (...) { /* ignore if absent/NULL */ }
+
+        try {
+            if (!row[5].isNull()) account.numero_cin = row[5].get<std::string>();
+        } catch (...) { }
+
+        // si tu as address dans users, ajoute la colonne SELECT et la récupération ici
+
         return account;
     } catch (const mysqlx::Error &e) {
         std::cerr << "[AccountService::getAccount(session)] mysqlx::Error: " << e.what() << std::endl;
         throw std::runtime_error(std::string("DB error: ") + e.what());
     }
 }
+
+
 
 bool AccountService::updateBalance(mysqlx::Session &sess, const std::string &account_number, double amount) {
     std::cout << "[AccountService::updateBalance(session)] acc=" << account_number << " amount=" << amount << std::endl;

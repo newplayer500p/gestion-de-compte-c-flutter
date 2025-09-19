@@ -55,16 +55,20 @@ class _ComptePageState extends ConsumerState<ComptePage> {
                       subtitle: Text(compte['account_number'] ?? '--'),
                     ),
                     ListTile(
+                      title: const Text('Solde'),
+                      subtitle: Text(
+                        (compte['balance'] != null
+                            ? '${compte['balance']} Ar'
+                            : '--'),
+                      ),
+                    ),
+                    ListTile(
                       title: const Text('CIN'),
                       subtitle: Text(compte['numero_cin'] ?? '--'),
                     ),
                     ListTile(
                       title: const Text('Email'),
                       subtitle: Text(compte['email'] ?? '--'),
-                    ),
-                    ListTile(
-                      title: const Text('Adresse'),
-                      subtitle: Text(compte['address'] ?? '--'),
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton.icon(

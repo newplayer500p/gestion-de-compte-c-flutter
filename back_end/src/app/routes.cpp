@@ -16,7 +16,7 @@ void register_routes(crow::App<Middleware> &app, DB &db, const Config &cfg)
     const std::string jwt_secret = cfg.jwt_secret;
 
     CROW_ROUTE(app, "/signUp").methods("POST"_method)([auth](const crow::request &req)
-    {
+                                                      {
         std::string name, email, numero_cin, password;
 
         try {
@@ -45,11 +45,10 @@ void register_routes(crow::App<Middleware> &app, DB &db, const Config &cfg)
         } catch (...) {
             crow::json::wvalue res; res["error"] = "Unknown error occurred";
             return crow::response(500, res);
-        }
-    });
+        } });
 
     CROW_ROUTE(app, "/login").methods("POST"_method)([auth](const crow::request &req)
-    {
+                                                     {
         auto x = crow::json::load(req.body);
         if (!x) return crow::response(400, "Invalid JSON");
 
@@ -63,40 +62,51 @@ void register_routes(crow::App<Middleware> &app, DB &db, const Config &cfg)
         } catch (const std::exception &e) {
             crow::json::wvalue res; res["error"] = e.what();
             return crow::response(500, res);
-        }
-    });
+        } });
 
     CROW_ROUTE(app, "/account/details").methods("GET"_method)([accountService, jwt_secret](const crow::request &req)
-    {
-        long long uid;
-        try {
-            uid = verify_token_and_get_uid(req, jwt_secret);
-        } catch (const std::exception &e) {
-            crow::json::wvalue res; res["error"] = e.what();
-            return crow::response(401, res);
+                                                              {
+    long long uid;
+    try {
+        uid = verify_token_and_get_uid(req, jwt_secret);
+    } catch (const std::exception &e) {
+        crow::json::wvalue res; res["error"] = e.what();
+        return crow::response(401, res);
+    }
+
+    auto acc_param = req.url_params.get("account_number");
+    if (!acc_param) {
+        return crow::response(400, "Missing account_number");
+    }
+    std::string account_number = acc_param;
+
+    try {
+        if (!accountService->isAccountOwnedByUser(account_number, uid)) {
+            return crow::response(403, "Forbidden");
         }
 
-        auto acc_param = req.url_params.get("account_number");
-        if (!acc_param) {
-            return crow::response(400, "Missing account_number");
-        }
-        std::string account_number = acc_param;
+        // Récupère l'objet Account complet
+        Account account = accountService->getAccount(account_number);
 
-        try {
-            if (!accountService->isAccountOwnedByUser(account_number, uid)) {
-                return crow::response(403, "Forbidden");
-            }
-            double balance = accountService->getBalance(account_number);
-            crow::json::wvalue res; res["balance"] = balance;
-            return crow::response{res};
-        } catch (const std::exception& e) {
-            crow::json::wvalue res; res["error"] = e.what();
-            return crow::response(404, res);
-        }
-    });
+        crow::json::wvalue res;
+        res["account_number"] = account.account_number;
+        res["balance"] = account.balance;
+        res["email"] = account.email.empty() ? "" : account.email;
+        res["numero_cin"] = account.numero_cin.empty() ? "" : account.numero_cin;
+        res["address"] = account.address.empty() ? "" : account.address;
+
+        // Tu peux ajouter id, user_id etc. si utile
+        res["id"] = account.id;
+        res["user_id"] = account.user_id;
+
+        return crow::response{res};
+    } catch (const std::exception& e) {
+        crow::json::wvalue res; res["error"] = e.what();
+        return crow::response(404, res);
+    } });
 
     CROW_ROUTE(app, "/transaction/deposit").methods("POST"_method)([transactionService, accountService, jwt_secret](const crow::request &req)
-    {
+                                                                   {
         auto x = crow::json::load(req.body);
         if (!x) return crow::response(400, "Invalid JSON");
 
@@ -119,11 +129,10 @@ void register_routes(crow::App<Middleware> &app, DB &db, const Config &cfg)
             return crow::response(200, "Deposit successful");
         } else {
             return crow::response(400, "Deposit failed");
-        }
-    });
+        } });
 
     CROW_ROUTE(app, "/transaction/withdraw").methods("POST"_method)([transactionService, accountService, jwt_secret](const crow::request &req)
-    {
+                                                                    {
         auto x = crow::json::load(req.body);
         if (!x) return crow::response(400, "Invalid JSON");
 
@@ -146,11 +155,10 @@ void register_routes(crow::App<Middleware> &app, DB &db, const Config &cfg)
             return crow::response(200, "Withdrawal successful");
         } else {
             return crow::response(400, "Withdrawal failed");
-        }
-    });
+        } });
 
     CROW_ROUTE(app, "/transaction/transfer").methods("POST"_method)([transactionService, accountService, jwt_secret](const crow::request &req)
-    {
+                                                                    {
         auto x = crow::json::load(req.body);
         if (!x) return crow::response(400, "Invalid JSON");
 
@@ -174,8 +182,7 @@ void register_routes(crow::App<Middleware> &app, DB &db, const Config &cfg)
             return crow::response(200, "Transfer successful");
         } else {
             return crow::response(400, "Transfer failed");
-        }
-    });
+        } });
 }
 
 template void register_routes<SimpleCORS>(crow::App<SimpleCORS> &, DB &, const Config &);
