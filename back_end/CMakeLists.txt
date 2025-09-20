@@ -14,10 +14,10 @@ add_executable(server
     src/main.cpp
     src/app/run_server.cpp
     src/app/routes.cpp
-    src/models/user.cpp
     src/services/auth_service.cpp
     src/services/account_service.cpp
     src/services/transaction_service.cpp
+    src/services/log_service.cpp
     src/repos/db.cpp
 )
 

@@ -36,30 +36,34 @@ class _InscriptionPageState extends ConsumerState<InscriptionPage> {
           numeroCin: _numeroCin.text.trim(),
           password: _password.text,
         );
-
-    final state = ref.read(authProvider);
-    if (state.status == AuthStatus.error) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(state.error ?? 'Erreur'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } else if (state.accountNumber != null) {
-      // Naviguer vers page d'affichage du code et QR
-      Navigator.of(context).pushNamed('/code', arguments: state.accountNumber);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Inscription : pas de code reçu"),
-          backgroundColor: Colors.orange,
-        ),
-      );
-    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    // ---- écoute des changements d'état ----
+    ref.listen<AuthState>(authProvider, (previous, next) {
+      if (previous?.status == next.status) return; // éviter doublons
+
+      if (next.status == AuthStatus.error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(next.error ?? 'Erreur'),
+              backgroundColor: theme.colorScheme.error,
+            ),
+          );
+        }
+      } else if (next.accountNumber != null) {
+        if (mounted) {
+          Navigator.of(
+            context,
+          ).pushNamed('/compte', arguments: next.accountNumber);
+        }
+      }
+    });
+
     final isLoading = ref.watch(authProvider).status == AuthStatus.loading;
 
     return Scaffold(
@@ -68,133 +72,231 @@ class _InscriptionPageState extends ConsumerState<InscriptionPage> {
           "Inscription",
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Colors.blue.shade800,
-        foregroundColor: Colors.white,
+        backgroundColor: theme.colorScheme.primary,
+        foregroundColor: theme.colorScheme.onPrimary,
+        elevation: 0,
+        centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Champ Nom et prénom
-              TextFormField(
-                controller: _name,
-                decoration: InputDecoration(
-                  labelText: "Nom et prénom",
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  prefixIcon: const Icon(Icons.person),
-                ),
-                validator:
-                    (v) => (v == null || v.trim().isEmpty) ? 'Requis' : null,
-              ),
-              const SizedBox(height: 16),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 700;
+            final horizontalPadding = isWide ? 48.0 : 24.0;
+            final contentMaxWidth = isWide ? 500.0 : double.infinity;
 
-              // Champ Email
-              TextFormField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  labelText: "Email",
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  prefixIcon: const Icon(Icons.email),
-                ),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return 'Requis';
-                  if (!v.contains('@')) return 'Email invalide';
-                  return null;
-                },
+            return SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+                vertical: 40,
               ),
-              const SizedBox(height: 16),
-
-              // Champ Numéro CIN
-              TextFormField(
-                controller: _numeroCin,
-                decoration: InputDecoration(
-                  labelText: "Numéro CIN",
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: contentMaxWidth,
+                    minHeight: constraints.maxHeight - 80,
                   ),
-                  prefixIcon: const Icon(Icons.badge),
-                ),
-                validator:
-                    (v) => (v == null || v.trim().isEmpty) ? 'Requis' : null,
-              ),
-              const SizedBox(height: 16),
-
-              // Champ Mot de passe
-              TextFormField(
-                controller: _password,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: "Mot de passe",
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  prefixIcon: const Icon(Icons.lock),
-                ),
-                validator: (v) {
-                  if (v == null || v.isEmpty) return 'Requis';
-                  if (v.length < 6) return '6 caractères minimum';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Bouton d'inscription
-              ElevatedButton(
-                onPressed: isLoading ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue.shade800,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child:
-                    isLoading
-                        ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Header section
+                      Column(
+                        children: [
+                          Icon(
+                            Icons.person_add_alt_1,
+                            size: 60,
+                            color: theme.colorScheme.primary,
                           ),
-                        )
-                        : const Text(
-                          "S'INSCRIRE",
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-              ),
-              const SizedBox(height: 16),
+                          const SizedBox(height: 24),
+                          Text(
+                            'Créer un compte',
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: theme.colorScheme.primary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Remplissez le formulaire pour créer votre compte de simulation bancaire',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: theme.colorScheme.onSurface.withOpacity(
+                                0.7,
+                              ),
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 40),
 
-              // Lien vers la connexion
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: RichText(
-                  text: TextSpan(
-                    style: TextStyle(color: Colors.grey.shade700),
-                    children: const [
-                      TextSpan(text: "Vous avez déjà un compte ? "),
-                      TextSpan(
-                        text: "Se connecter",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.blue,
+                      // Form section
+                      Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Nom et prénom
+                            TextFormField(
+                              controller: _name,
+                              decoration: InputDecoration(
+                                labelText: "Nom et prénom",
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                prefixIcon: const Icon(Icons.person),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                  horizontal: 16,
+                                ),
+                              ),
+                              validator:
+                                  (v) =>
+                                      (v == null || v.trim().isEmpty)
+                                          ? 'Requis'
+                                          : null,
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Email
+                            TextFormField(
+                              controller: _email,
+                              keyboardType: TextInputType.emailAddress,
+                              decoration: InputDecoration(
+                                labelText: "Email",
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                prefixIcon: const Icon(Icons.email),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                  horizontal: 16,
+                                ),
+                              ),
+                              validator: (v) {
+                                if (v == null || v.trim().isEmpty)
+                                  return 'Requis';
+                                if (!v.contains('@')) return 'Email invalide';
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Numéro CIN
+                            TextFormField(
+                              controller: _numeroCin,
+                              decoration: InputDecoration(
+                                labelText: "Numéro CIN",
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                prefixIcon: const Icon(Icons.badge),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                  horizontal: 16,
+                                ),
+                              ),
+                              validator:
+                                  (v) =>
+                                      (v == null || v.trim().isEmpty)
+                                          ? 'Requis'
+                                          : null,
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Mot de passe
+                            TextFormField(
+                              controller: _password,
+                              obscureText: true,
+                              decoration: InputDecoration(
+                                labelText: "Mot de passe",
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                prefixIcon: const Icon(Icons.lock),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                  horizontal: 16,
+                                ),
+                              ),
+                              validator: (v) {
+                                if (v == null || v.isEmpty) return 'Requis';
+                                if (v.length < 6) return '6 caractères minimum';
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 32),
+
+                            // Bouton S'inscrire
+                            ElevatedButton(
+                              onPressed: isLoading ? null : _submit,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: theme.colorScheme.primary,
+                                foregroundColor: theme.colorScheme.onPrimary,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 18,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                elevation: 2,
+                              ),
+                              child:
+                                  isLoading
+                                      ? SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          color: theme.colorScheme.onPrimary,
+                                          strokeWidth: 2.5,
+                                        ),
+                                      )
+                                      : const Text(
+                                        "S'INSCRIRE",
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                            ),
+                            const SizedBox(height: 24),
+
+                            // Lien vers Connexion
+                            Center(
+                              child: TextButton(
+                                onPressed: () => Navigator.of(context).pop(),
+                                child: RichText(
+                                  text: TextSpan(
+                                    style: TextStyle(
+                                      color: theme.colorScheme.onSurface
+                                          .withOpacity(0.7),
+                                      fontSize: 16,
+                                    ),
+                                    children: [
+                                      const TextSpan(
+                                        text: "Vous avez déjà un compte ? ",
+                                      ),
+                                      TextSpan(
+                                        text: "Se connecter",
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

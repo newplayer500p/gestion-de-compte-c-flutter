@@ -1,93 +1,102 @@
+// lib/views/code_page.dart
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:frontend/utils/generer_png.dart';
 
 class CodePage extends StatefulWidget {
-  const CodePage({super.key});
+  final String? codeString;
+  const CodePage({super.key, this.codeString});
 
   @override
   State<CodePage> createState() => _CodePageState();
 }
 
 class _CodePageState extends State<CodePage> {
-  final GlobalKey _qrKey = GlobalKey();
+  Uint8List? _pngBytes;
+  bool _loading = false;
+  String? _error;
+
+  Future<void> _prepareQr(String code) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      // Ajuste sizePx selon la qualité souhaitée (ex: 600..1600)
+      final bytes = await generateQrPngBytes(
+        data: code,
+        sizePx: 900,
+        gapless: true,
+        color: Colors.black,
+        backgroundColor: Colors.white,
+      );
+
+      if (bytes == null) throw Exception('Échec génération image');
+
+      setState(() {
+        _pngBytes = bytes;
+      });
+    } catch (e) {
+      setState(() {
+        _error = 'Erreur génération QR: $e';
+      });
+    } finally {
+      setState(() {
+        _loading = false;
+      });
+    }
+  }
 
   Future<void> _exportAndSaveImage(String code) async {
     if (kIsWeb) {
-      // Export direct non-implemented pour web dans cette version.
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Export en image non supporté sur la version web (pour l\'instant).',
-          ),
+          content: Text('Export non supporté sur web (pour l\'instant).'),
         ),
       );
       return;
     }
 
     try {
-      // Récupère l'image du QR depuis le RepaintBoundary
-      final boundary =
-          _qrKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-      if (boundary == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Impossible de récupérer le QR (boundary null)'),
-          ),
-        );
-        return;
+      if (_pngBytes == null) {
+        await _prepareQr(code);
       }
 
-      final ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Erreur lors de la conversion en image'),
-          ),
-        );
-        return;
-      }
-      final Uint8List pngBytes = byteData.buffer.asUint8List();
+      if (_pngBytes == null) throw Exception('Image non générée');
 
-      // Demander un chemin où sauvegarder (FilePicker.saveFile)
       String? outputFile = await FilePicker.platform.saveFile(
         dialogTitle: 'Enregistrer le QR en image',
         fileName: 'code_$code.png',
-        // allowedExtensions et type non obligatoires ici mais tu peux les ajouter
       );
 
-      if (outputFile == null) {
-        // L'utilisateur a annulé la sauvegarde
-        return;
-      }
+      if (outputFile == null) return; // annulation
 
-      // S'assurer que le nom de fichier a bien l'extension .png
       if (!outputFile.toLowerCase().endsWith('.png')) {
         outputFile = '$outputFile.png';
       }
 
       final file = File(outputFile);
-      await file.writeAsBytes(pngBytes);
+      await file.writeAsBytes(_pngBytes!);
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Image sauvegardée : $outputFile')),
       );
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erreur lors de l\'export image: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Erreur lors de l'export : $e")));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final code = ModalRoute.of(context)!.settings.arguments as String;
+    final code =
+        widget.codeString ??
+        ModalRoute.of(context)!.settings.arguments as String;
 
     return Scaffold(
       appBar: AppBar(
@@ -95,8 +104,8 @@ class _CodePageState extends State<CodePage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.image_outlined),
-            onPressed: () => _exportAndSaveImage(code),
             tooltip: 'Exporter en image',
+            onPressed: () => _exportAndSaveImage(code),
           ),
         ],
       ),
@@ -104,21 +113,34 @@ class _CodePageState extends State<CodePage> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            Text('Code reçu :', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Numero de compte :',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 8),
             SelectableText(
               code,
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 24),
-            RepaintBoundary(
-              key: _qrKey,
-              child: QrImageView(
-                data: code,
-                version: QrVersions.auto,
-                size: 200.0,
-                // backgroundColor / gapless / embeddedImage peuvent être ajoutés si besoin
-              ),
+            FutureBuilder(
+              future: _pngBytes == null ? _prepareQr(code) : null,
+              builder: (context, snap) {
+                if (_loading) return const CircularProgressIndicator();
+                if (_error != null) {
+                  return Text(
+                    _error!,
+                    style: const TextStyle(color: Colors.red),
+                  );
+                }
+                if (_pngBytes != null) {
+                  return ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 360),
+                    child: Image.memory(_pngBytes!),
+                  );
+                }
+                return const SizedBox.shrink();
+              },
             ),
             const SizedBox(height: 32),
             ElevatedButton.icon(

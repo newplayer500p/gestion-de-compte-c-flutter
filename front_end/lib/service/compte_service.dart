@@ -28,12 +28,4 @@ class CompteService {
     final data = res.data as Map<String, dynamic>;
     return (data['balance'] as num).toDouble();
   }
-
-  Future<void> deleteAccount(String accountNumber) async {
-    // Suppose endpoint DELETE /account/delete with body account_number
-    await _dio.delete(
-      '/account/delete',
-      data: {'account_number': accountNumber},
-    );
-  }
 }

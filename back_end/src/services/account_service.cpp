@@ -11,7 +11,7 @@ Account AccountService::getAccount(mysqlx::Session &sess, const std::string &acc
     try {
         // sélectionner depuis accounts + users (LEFT JOIN pour éviter fail si user absent — normalement impossible)
         auto result = sess.sql(
-            "SELECT a.id, a.user_id, a.account_number, a.balance, u.email, u.numero_cin "
+            "SELECT a.id, a.user_id, a.account_number, a.balance, u.name, u.email, u.numero_cin "
             "FROM accounts a "
             "LEFT JOIN users u ON a.user_id = u.id "
             "WHERE a.account_number = ?")
@@ -29,11 +29,15 @@ Account AccountService::getAccount(mysqlx::Session &sess, const std::string &acc
 
         // email (index 4) et numero_cin (index 5) — vérifier NULL
         try {
-            if (!row[4].isNull()) account.email = row[4].get<std::string>();
+            if (!row[4].isNull()) account.name = row[4].get<std::string>();
         } catch (...) { /* ignore if absent/NULL */ }
 
         try {
-            if (!row[5].isNull()) account.numero_cin = row[5].get<std::string>();
+            if (!row[5].isNull()) account.email = row[4].get<std::string>();
+        } catch (...) { /* ignore if absent/NULL */ }
+
+        try {
+            if (!row[6].isNull()) account.numero_cin = row[5].get<std::string>();
         } catch (...) { }
 
         // si tu as address dans users, ajoute la colonne SELECT et la récupération ici

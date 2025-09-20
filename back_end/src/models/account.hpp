@@ -9,6 +9,7 @@ struct Account {
     double balance = 0.0;
 
     // champs supplémentaires
+    std::string name;
     std::string email;
     std::string numero_cin;
     std::string address;

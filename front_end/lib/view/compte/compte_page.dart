@@ -13,8 +13,6 @@ class ComptePage extends ConsumerStatefulWidget {
 }
 
 class _ComptePageState extends ConsumerState<ComptePage> {
-  bool _loading = false;
-
   @override
   void initState() {
     super.initState();
@@ -49,6 +47,15 @@ class _ComptePageState extends ConsumerState<ComptePage> {
                         size: 160.0,
                       ),
                     ),
+                    ElevatedButton(
+                      onPressed:
+                          () async => await Navigator.pushNamed(
+                            context,
+                            "/code",
+                            arguments: compte['account_number'],
+                          ),
+                      child: Text("Enregistrer le QR Code"),
+                    ),
                     const SizedBox(height: 16),
                     ListTile(
                       title: const Text('N° compte'),
@@ -81,26 +88,6 @@ class _ComptePageState extends ConsumerState<ComptePage> {
                       label: const Text('Déconnexion'),
                     ),
                     const SizedBox(height: 8),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                      ),
-                      onPressed: () async {
-                        setState(() => _loading = true);
-                        await ref.read(authProvider.notifier).deleteAccount();
-                        setState(() => _loading = false);
-                        Navigator.of(context).pushReplacementNamed('/');
-                      },
-                      icon:
-                          _loading
-                              ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(),
-                              )
-                              : const Icon(Icons.delete_forever),
-                      label: const Text('Supprimer le compte'),
-                    ),
                   ],
                 ),
       ),

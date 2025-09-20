@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../service/auth_service.dart';
 import '../service/stockage_local.dart';
 import '../service/api_service.dart';
-import '../service/compte_service.dart';
 
 enum AuthStatus { idle, loading, authenticated, error }
 
@@ -131,18 +130,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await _storage.delete('accountNumber');
     ApiService.instance.clearToken();
     state = AuthState();
-  }
-
-  Future<void> deleteAccount() async {
-    final acc = state.accountNumber;
-    if (acc == null) return;
-    try {
-      await CompteService.instance.deleteAccount(acc);
-      await logout();
-    } catch (e) {
-      // propagate or set error state
-      state = state.copyWith(error: e.toString());
-    }
   }
 }
 

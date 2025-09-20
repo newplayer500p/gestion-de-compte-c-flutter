@@ -25,16 +25,19 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
   Future<void> _openScanner() async {
     final result = await Navigator.of(context).pushNamed('/scanner');
     if (result != null && result is String) {
-      // Vérification de la validité du QR code (12 chiffres exactement)
       final scanned = result.trim();
       if (RegExp(r'^\d{12}$').hasMatch(scanned)) {
         _accountController.text = scanned;
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('QR scanné invalide : il doit contenir 12 chiffres'),
-          ),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'QR scanné invalide : il doit contenir 12 chiffres',
+              ),
+            ),
+          );
+        }
       }
     }
   }
@@ -43,8 +46,6 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
     if (!_formKey.currentState!.validate()) return;
     final account = _accountController.text.trim();
     final password = _passwordController.text;
-
-    // Appel du provider d'authentification
     await ref
         .read(authProvider.notifier)
         .login(accountNumber: account, password: password);
@@ -52,24 +53,28 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
 
   @override
   Widget build(BuildContext context) {
-    final authState = ref.watch(authProvider);
-    final isLoading = authState.status == AuthStatus.loading;
-    print("Test");
+    final theme = Theme.of(context);
 
-    // Gérer la navigation ici basée sur l'état
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (authState.status == AuthStatus.authenticated) {
-        print(authState.token);
-        Navigator.of(context).pushReplacementNamed('/home');
-      } else if (authState.status == AuthStatus.error) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(authState.error ?? 'Erreur inconnue'),
-            backgroundColor: Colors.red, // Couleur d'erreur
-          ),
-        );
+    // Écoute des changements d'état d'authentification
+    ref.listen<AuthState>(authProvider, (previous, next) {
+      if (previous?.status == next.status) return;
+
+      if (next.status == AuthStatus.authenticated) {
+        if (mounted) Navigator.of(context).pushReplacementNamed('/home');
+      } else if (next.status == AuthStatus.error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(next.error ?? 'Erreur inconnue'),
+              backgroundColor: theme.colorScheme.error,
+            ),
+          );
+        }
       }
     });
+
+    final authState = ref.watch(authProvider);
+    final isLoading = authState.status == AuthStatus.loading;
 
     return Scaffold(
       appBar: AppBar(
@@ -77,118 +82,237 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
           'Connexion',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Colors.blue.shade800,
-        foregroundColor: Colors.white,
+        backgroundColor: theme.colorScheme.primary,
+        foregroundColor: theme.colorScheme.onPrimary,
+        elevation: 0,
+        centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Champ numéro de compte avec bouton scanner
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _accountController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: 'Numéro de compte',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        prefixIcon: const Icon(Icons.account_balance),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Requis';
-                        if (!RegExp(r'^\d{12}$').hasMatch(v.trim())) {
-                          return '12 chiffres requis';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.blue.shade100,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: IconButton(
-                      icon: Icon(
-                        Icons.qr_code_scanner,
-                        color: Colors.blue.shade800,
-                      ),
-                      onPressed: _openScanner,
-                    ),
-                  ),
-                ],
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 700;
+            final horizontalPadding = isWide ? 48.0 : 24.0;
+            final contentMaxWidth = isWide ? 500.0 : double.infinity;
+
+            return SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+                vertical: 40,
               ),
-              const SizedBox(height: 20),
-              // Champ mot de passe
-              TextFormField(
-                controller: _passwordController,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: 'Mot de passe',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: contentMaxWidth,
+                    minHeight: constraints.maxHeight - 80,
                   ),
-                  prefixIcon: const Icon(Icons.lock),
-                ),
-                validator: (v) => (v == null || v.isEmpty) ? 'Requis' : null,
-              ),
-              const SizedBox(height: 24),
-              // Bouton de connexion
-              ElevatedButton(
-                onPressed: isLoading ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue.shade800,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child:
-                    isLoading
-                        ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Header section
+                      Column(
+                        children: [
+                          Icon(
+                            Icons.account_balance,
+                            size: 60,
+                            color: theme.colorScheme.primary,
                           ),
-                        )
-                        : const Text(
-                          'SE CONNECTER',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-              ),
-              const SizedBox(height: 16),
-              // Lien vers l'inscription
-              TextButton(
-                onPressed: () => Navigator.of(context).pushNamed('/signup'),
-                child: RichText(
-                  text: TextSpan(
-                    style: TextStyle(color: Colors.grey.shade700),
-                    children: const [
-                      TextSpan(text: "Pas de compte ? "),
-                      TextSpan(
-                        text: "S'inscrire",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.blue,
+                          const SizedBox(height: 24),
+                          Text(
+                            'Bienvenue',
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: theme.colorScheme.primary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Connectez-vous pour accéder à votre simulation bancaire',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: theme.colorScheme.onSurface.withOpacity(
+                                0.7,
+                              ),
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 40),
+
+                      // Form section
+                      Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _accountController,
+                                    keyboardType: TextInputType.number,
+                                    decoration: InputDecoration(
+                                      labelText: 'Numéro de compte',
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      prefixIcon: const Icon(
+                                        Icons.account_balance,
+                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            vertical: 16,
+                                            horizontal: 16,
+                                          ),
+                                    ),
+                                    validator: (v) {
+                                      if (v == null || v.trim().isEmpty)
+                                        return 'Requis';
+                                      if (!RegExp(
+                                        r'^\d{12}$',
+                                      ).hasMatch(v.trim()))
+                                        return '12 chiffres requis';
+                                      return null;
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Container(
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primary
+                                        .withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: IconButton(
+                                    icon: Icon(
+                                      Icons.qr_code_scanner,
+                                      color: theme.colorScheme.primary,
+                                      size: 28,
+                                    ),
+                                    onPressed: _openScanner,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: true,
+                              decoration: InputDecoration(
+                                labelText: 'Mot de passe',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                prefixIcon: const Icon(Icons.lock),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                  horizontal: 16,
+                                ),
+                              ),
+                              validator:
+                                  (v) =>
+                                      (v == null || v.isEmpty)
+                                          ? 'Requis'
+                                          : null,
+                            ),
+                            const SizedBox(height: 32),
+                            LayoutBuilder(
+                              builder: (context, inner) {
+                                final wideButtons = inner.maxWidth >= 420;
+                                final loginBtn = ElevatedButton(
+                                  onPressed: isLoading ? null : _submit,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: theme.colorScheme.primary,
+                                    foregroundColor:
+                                        theme.colorScheme.onPrimary,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 18,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    elevation: 2,
+                                  ),
+                                  child:
+                                      isLoading
+                                          ? SizedBox(
+                                            width: 24,
+                                            height: 24,
+                                            child: CircularProgressIndicator(
+                                              color:
+                                                  theme.colorScheme.onPrimary,
+                                              strokeWidth: 2.5,
+                                            ),
+                                          )
+                                          : const Text(
+                                            'SE CONNECTER',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16,
+                                            ),
+                                          ),
+                                );
+
+                                final signupBtn = OutlinedButton(
+                                  onPressed:
+                                      () => Navigator.of(
+                                        context,
+                                      ).pushNamed('/signup'),
+                                  style: OutlinedButton.styleFrom(
+                                    side: BorderSide(
+                                      color: theme.colorScheme.primary,
+                                      width: 1.5,
+                                    ),
+                                    foregroundColor: theme.colorScheme.primary,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 18,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Créer un compte',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                );
+
+                                if (wideButtons) {
+                                  return Row(
+                                    children: [
+                                      Expanded(child: loginBtn),
+                                      const SizedBox(width: 16),
+                                      Expanded(child: signupBtn),
+                                    ],
+                                  );
+                                } else {
+                                  return Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      loginBtn,
+                                      const SizedBox(height: 16),
+                                      signupBtn,
+                                    ],
+                                  );
+                                }
+                              },
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
