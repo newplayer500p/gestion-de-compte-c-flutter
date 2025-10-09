@@ -17,6 +17,7 @@ class _LogPageState extends ConsumerState<LogPage> {
   String? _filterAccount;
   LogService log = LogService.instance;
   List<TransactionLog> transactionLogs = [];
+  bool fetch = true;
   final _controller = TextEditingController();
 
   @override
@@ -33,11 +34,16 @@ class _LogPageState extends ConsumerState<LogPage> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       transactionLogs = await log.getLogDetails(_filterAccount!);
+      fetch = false;
       setState(() {});
     });
   }
 
   Widget _buildBody(List<TransactionLog> dataTransactionlog) {
+    if (fetch) {
+      return Expanded(child: Center(child: CircularProgressIndicator()));
+    }
+
     if (dataTransactionlog.isEmpty) {
       return const Center(child: Text('Aucune transaction trouvée.'));
     }

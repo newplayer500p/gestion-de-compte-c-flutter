@@ -33,11 +33,11 @@ Account AccountService::getAccount(mysqlx::Session &sess, const std::string &acc
         } catch (...) { /* ignore if absent/NULL */ }
 
         try {
-            if (!row[5].isNull()) account.email = row[4].get<std::string>();
+            if (!row[5].isNull()) account.email = row[5].get<std::string>();
         } catch (...) { /* ignore if absent/NULL */ }
 
         try {
-            if (!row[6].isNull()) account.numero_cin = row[5].get<std::string>();
+            if (!row[6].isNull()) account.numero_cin = row[6].get<std::string>();
         } catch (...) { }
 
         // si tu as address dans users, ajoute la colonne SELECT et la récupération ici

@@ -2,8 +2,10 @@
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
+
 import 'package:flutter/material.dart';
-import './picker/mobile_scanner_plateforme.dart';
+import 'picker/mobile_scanner_plateforme.dart'
+    show MobileScanner, MobileScannerController, BarcodeCapture;
 import 'picker/image_picker_plateforme.dart' show pickImageBytes;
 
 // fonction qui scanne Uint8List et retourne String? (12 chiffres ou autre)
@@ -17,8 +19,6 @@ class QrCodePage extends StatefulWidget {
 }
 
 class _QrCodePageState extends State<QrCodePage> {
-  MobileScannerController? _cameraController;
-  bool _scanned = false;
   bool _loading = false;
   String? _statusMessage;
   Uint8List? _previewImage;
@@ -41,21 +41,10 @@ class _QrCodePageState extends State<QrCodePage> {
   @override
   void initState() {
     super.initState();
-    // Si web/desktop : ouvrir immédiatement le file picker
-    if (_isMobile) {
-      _cameraController = MobileScannerController();
-    }
-
     if (_isDesktopOrWeb) {
       // delay slightly to allow build to finish
       WidgetsBinding.instance.addPostFrameCallback((_) => _pickAndScanImage());
     }
-  }
-
-  @override
-  void dispose() {
-    _cameraController?.dispose();
-    super.dispose();
   }
 
   // ----------- Utilities ----------
@@ -110,18 +99,11 @@ class _QrCodePageState extends State<QrCodePage> {
     }
   }
 
-  void _handleCameraDetect(BarcodeCapture capture) {
-    if (!_isMobile) return;
-    if (_scanned) return;
-    final barcodes = capture.barcodes;
-    if (barcodes.isEmpty) return;
-
-    final String? code = barcodes.first.rawValue;
-    if (code == null || code.isEmpty) return;
-
-    _scanned = true;
-    // pop with code
-    Navigator.of(context).pop(code);
+  void showMessage(String? message) {
+    if (message == null || message.isEmpty) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ---------- UI ----------
@@ -131,30 +113,32 @@ class _QrCodePageState extends State<QrCodePage> {
     if (_isDesktopOrWeb) {
       return Scaffold(
         appBar: AppBar(title: const Text('Scanner QR (image)')),
-        body: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            children: [
-              if (_loading) const LinearProgressIndicator(),
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: _loading ? null : _pickAndScanImage,
-                icon: const Icon(Icons.image),
-                label: const Text('Choisir une image'),
-              ),
-              const SizedBox(height: 12),
-              if (_previewImage != null)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 350),
-                  child: Image.memory(_previewImage!),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              children: [
+                if (_loading) const LinearProgressIndicator(),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: _loading ? null : _pickAndScanImage,
+                  icon: const Icon(Icons.image),
+                  label: const Text('Choisir une image'),
                 ),
-              const SizedBox(height: 12),
-              if (_statusMessage != null) SelectableText(_statusMessage!),
-              const SizedBox(height: 12),
-              const Text(
-                'Astuce : choisissez une image nette contenant le QR code.',
-              ),
-            ],
+                const SizedBox(height: 12),
+                if (_previewImage != null)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 350),
+                    child: Image.memory(_previewImage!),
+                  ),
+                const SizedBox(height: 12),
+                if (_statusMessage != null) SelectableText(_statusMessage!),
+                const SizedBox(height: 12),
+                const Text(
+                  'Astuce : choisissez une image nette contenant le QR code.',
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -174,7 +158,18 @@ class _QrCodePageState extends State<QrCodePage> {
                   child: ElevatedButton.icon(
                     icon: const Icon(Icons.qr_code_scanner),
                     label: const Text('Scanner (Caméra)'),
-                    onPressed: _openCameraScanner,
+                    onPressed: () async {
+                      final code = await _openCameraScanner();
+                      // si code non null et non vide -> retourne au parent
+                      if (code != null && code.isNotEmpty) {
+                        showMessage('Code scanné : $code');
+                        // renvoie le code à l'écran qui a ouvert QrCodePage
+                        Navigator.of(context).pop(code);
+                      } else {
+                        // annulation ou pas de code
+                        showMessage('Aucun code reçu');
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -225,10 +220,15 @@ class _QrCodePageState extends State<QrCodePage> {
     );
   }
 
-  // Ouvre une nouvelle page en full-screen pour scanner (recycle ton widget mobile_scanner)
-  void _openCameraScanner() {
-    if (!_isMobile) return;
-    Navigator.of(context).push(
+  // Renvoie un String? (null si annulation ou pas mobile)
+  Future<String?> _openCameraScanner() async {
+    if (!_isMobile) return null;
+
+    // crée un controller local pour cette session
+    final localController = MobileScannerController();
+
+    // ouvre la route et attends le résultat
+    final result = await Navigator.of(context).push<String?>(
       MaterialPageRoute(
         builder: (_) {
           return Scaffold(
@@ -237,29 +237,71 @@ class _QrCodePageState extends State<QrCodePage> {
               actions: [
                 IconButton(
                   icon: const Icon(Icons.flash_on),
-                  onPressed: () {
-                    _cameraController?.toggleTorch();
-                  },
+                  onPressed: () => localController.toggleTorch(),
                 ),
                 IconButton(
                   icon: const Icon(Icons.flip_camera_android),
-                  onPressed: () => _cameraController?.switchCamera(),
+                  onPressed: () => localController.switchCamera(),
                 ),
               ],
             ),
-            body: MobileScanner(
-              controller: _cameraController,
-              overlay: Container(
-                decoration: BoxDecoration(
-                  color: Colors.transparent,
-                  border: Border.all(color: Colors.blueAccent, width: 2.0),
-                ),
-              ),
-              onDetect: (barcode) => _handleCameraDetect(barcode),
-            ),
+            body: _CameraScannerBody(controller: localController),
           );
         },
       ),
+    );
+
+    // result est soit le code String, soit null si l'utilisateur a fermé
+    return result;
+  }
+}
+
+class _CameraScannerBody extends StatefulWidget {
+  final MobileScannerController controller;
+  const _CameraScannerBody({required this.controller, Key? key})
+    : super(key: key);
+
+  @override
+  State<_CameraScannerBody> createState() => _CameraScannerBodyState();
+}
+
+class _CameraScannerBodyState extends State<_CameraScannerBody> {
+  bool _localScanned = false;
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_localScanned) return;
+
+    final barcodes = capture.barcodes;
+    if (barcodes.isEmpty) return;
+
+    final code = barcodes.first.rawValue;
+    if (code == null || code.isEmpty) return;
+
+    // Empêche plusieurs détections rapprochées
+    setState(() => _localScanned = true);
+
+    // Ferme la route en renvoyant le code
+    Navigator.of(context).pop(code);
+  }
+
+  @override
+  void dispose() {
+    // On s'assure de libérer le controller local
+    widget.controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MobileScanner(
+      controller: widget.controller,
+      overlay: Container(
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          border: Border.all(color: Colors.blueAccent, width: 5.0),
+        ),
+      ),
+      onDetect: _onDetect,
     );
   }
 }

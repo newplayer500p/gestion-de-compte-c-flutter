@@ -167,12 +167,14 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
                                           ),
                                     ),
                                     validator: (v) {
-                                      if (v == null || v.trim().isEmpty)
+                                      if (v == null || v.trim().isEmpty) {
                                         return 'Requis';
+                                      }
                                       if (!RegExp(
                                         r'^\d{12}$',
-                                      ).hasMatch(v.trim()))
+                                      ).hasMatch(v.trim())) {
                                         return '12 chiffres requis';
+                                      }
                                       return null;
                                     },
                                   ),

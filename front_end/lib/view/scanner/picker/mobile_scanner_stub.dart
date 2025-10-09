@@ -1,41 +1,39 @@
-import 'package:flutter/material.dart';
-import 'dart:async';
+// picker/mobile_scanner_stub.dart
+import 'package:flutter/widgets.dart';
 
-// Stub du controller
+/// Stubs minimalistes pour ne pas casser la compilation sur web/desktop.
+/// N'utilisent pas la caméra : MobileScanner rend simplement SizedBox.shrink.
+
 class MobileScannerController {
-  Future<void> dispose() async {}
-  Future<void> start() async {}
-  Future<void> toggleTorch() async {}
-  Future<void> switchCamera() async {}
-}
-
-// Stub du scanner widget
-class MobileScanner extends StatelessWidget {
-  final MobileScannerController? controller;
-  final Widget? overlay;
-  final Function(dynamic)? onDetect;
-
-  const MobileScanner({
-    this.controller,
-    this.overlay,
-    this.onDetect,
-    super.key,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Text('Scanner non disponible sur cette plateforme'),
-    );
-  }
-}
-
-// Stub pour BarcodeCapture
-class BarcodeCapture {
-  final List<Barcode> barcodes = [];
+  void dispose() {}
+  void toggleTorch() {}
+  void switchCamera() {}
 }
 
 class Barcode {
   final String? rawValue;
-  Barcode({this.rawValue});
+  const Barcode({this.rawValue});
+}
+
+class BarcodeCapture {
+  final List<Barcode> barcodes;
+  BarcodeCapture(this.barcodes);
+}
+
+typedef MobileScannerDetectCallback = void Function(BarcodeCapture capture);
+
+class MobileScanner extends StatelessWidget {
+  final MobileScannerController? controller;
+  final Widget? overlay;
+  final MobileScannerDetectCallback? onDetect;
+
+  MobileScanner({this.controller, this.overlay, this.onDetect, super.key}) {
+    print("Desktop");
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Ne fait rien sur les plateformes non-supportées — renvoie une zone vide.
+    return const SizedBox.shrink();
+  }
 }

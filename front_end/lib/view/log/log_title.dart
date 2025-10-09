@@ -33,6 +33,19 @@ class LogTile extends StatelessWidget {
     }
   }
 
+  String _getTypeLabel(String type) {
+    switch (type) {
+      case 'deposit':
+        return 'DÉPÔT';
+      case 'withdraw':
+        return 'RETRAIT';
+      case 'transfer':
+        return 'TRANSFERT';
+      default:
+        return type.toUpperCase();
+    }
+  }
+
   String _formatAmount(double a) {
     final f = NumberFormat.currency(
       locale: 'fr_FR',
@@ -62,7 +75,7 @@ class LogTile extends StatelessWidget {
         ),
       ),
       title: Text(
-        '${log.type.toUpperCase()} — ${_formatAmount(log.amount)} Ariary',
+        '${_getTypeLabel(log.type)} — ${_formatAmount(log.amount)} Ariary',
       ),
       subtitle: Text(
         '${log.accountNumber}${log.toAccountNumber != null ? ' → ${log.toAccountNumber}' : ''}\n${_formatDate(log.createdAt)}',

@@ -109,11 +109,11 @@ void register_routes(crow::App<Middleware> &app, DB &db, const Config &cfg)
         Account account = accountService->getAccount(account_number);
 
         crow::json::wvalue res;
+        
         res["account_number"] = account.account_number;
         res["balance"] = account.balance;
         res["email"] = account.email.empty() ? "" : account.email;
         res["numero_cin"] = account.numero_cin.empty() ? "" : account.numero_cin;
-        res["address"] = account.address.empty() ? "" : account.address;
         res["name"] = account.name.empty() ? "" : account.name;
 
         // Tu peux ajouter id, user_id etc. si utile
